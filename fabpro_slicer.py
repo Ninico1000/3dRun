@@ -244,13 +244,21 @@ def slice_tris(tris,ss,sfx,sfy,job,base_layers=70,grid_mm=3.0,pillar_mm=0.35,do_
     last=np.where(anyocc,(occ*np.arange(nPart)[:,None,None]).max(0),-1)  # highest occupied part-layer per cell
     topbuild=np.where(anyocc,base_layers+last,-1)        # support must reach this build-layer per cell
     cxc=((np.arange(Gw)+0.5)*grid_px).astype(int); cyc=((np.arange(Gh)+0.5)*grid_px).astype(int)
+    RAFT_H=14            # bottom base layers form a connected lattice (raft), like 3D Sprint
     def sup_img(j):
         dots=topbuild>j      # support columns run contiguously from the base up to each column's top
         if not dots.any(): return None
         img=Image.new('L',(W,H),0); d=ImageDraw.Draw(img)
         ys,xs=np.where(dots)
-        for cy,cx in zip(ys.tolist(),xs.tolist()):
-            px,py=cxc[cx],cyc[cy]; d.ellipse([px-r_px,py-r_px,px+r_px,py+r_px],fill=255)
+        pts={(int(cy),int(cx)):(int(cxc[cx]),int(cyc[cy])) for cy,cx in zip(ys.tolist(),xs.tolist())}
+        if j<RAFT_H:         # raft: connect adjacent pillars into a few large components
+            for (cy,cx),(px,py) in pts.items():
+                for dcy,dcx in ((0,1),(1,0)):
+                    nb=(cy+dcy,cx+dcx)
+                    if nb in pts:
+                        qx,qy=pts[nb]; d.line([px,py,qx,qy],fill=255,width=max(2,r_px))
+        for (px,py) in pts.values():
+            d.ellipse([px-r_px,py-r_px,px+r_px,py+r_px],fill=255)
         return np.array(img,np.uint8)
     nTotal=base_layers+nPart
     if base_layers>len(BASE_NAMES):

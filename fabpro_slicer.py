@@ -144,7 +144,7 @@ def patch_manifest(nPart,nSup,nTotal,job,vol_in3=0.0):
         for k,v in repl.items():
             if line.startswith(k+'='): line=k+'='+v; break
         out.append(line)
-    return ('\n'.join(out)+'\n').encode('latin1')
+    return ('\r\n'.join(out)+'\r\n').encode('latin1')   # CRLF: 3D Sprint parser requires Windows line endings
 
 # ---------------- slicing (numpy) ----------------
 def slice_segments(tris,z):

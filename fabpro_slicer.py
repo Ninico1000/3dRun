@@ -241,12 +241,12 @@ def slice_tris(tris,ss,sfx,sfy,job,base_layers=70,grid_mm=3.0,pillar_mm=0.35,do_
     grid_px=max(2,int(grid_mm/PIX_MM)); r_px=max(2,int(pillar_mm/PIX_MM))
     occ,Gh,Gw=coarse_occ(part_mask,grid_px)              # (nPart,Gh,Gw)
     anyocc=occ.any(0)
-    last=np.where(anyocc,(occ*np.arange(nPart)[:,None,None]).max(0),-1)  # highest occupied part-layer per cell
-    topbuild=np.where(anyocc,base_layers+last,-1)        # support must reach this build-layer per cell
+    first=np.where(anyocc,occ.argmax(0),-1)              # FIRST (lowest) occupied part-layer per cell = part underside
+    topbuild=np.where(anyocc,base_layers+first,-1)       # pillars rise only to the underside, never up through the part
     cxc=((np.arange(Gw)+0.5)*grid_px).astype(int); cyc=((np.arange(Gh)+0.5)*grid_px).astype(int)
     RAFT_H=14            # bottom base layers form a connected lattice (raft), like 3D Sprint
     def sup_img(j):
-        dots=topbuild>j      # support columns run contiguously from the base up to each column's top
+        dots=topbuild>j      # pillar present only below the part underside (stops at the part)
         if not dots.any(): return None
         img=Image.new('L',(W,H),0); d=ImageDraw.Draw(img)
         ys,xs=np.where(dots)

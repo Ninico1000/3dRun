@@ -1,71 +1,70 @@
 # FabPro 2000 `.pxl` Slicer — Reverse Engineering & Toolchain
 
-Reverse-Engineering des Slicing-Formats von **3D Sprint** (Software für den
-**FabPro 2000** DLP-Harz-Drucker) und ein eigenständiger Slicer, der druckbare
-`.pxl`-Dateien **komplett selbst erzeugt** (kein Reskin).
+Reverse engineering of the slicing format of **3D Sprint** (software for the
+**FabPro 2000** DLP resin printer) and a standalone slicer that generates
+printable `.pxl` files **entirely from scratch** (no reskin).
 
-Ziel (CTF): aus einer beliebigen STL eine `.pxl` bauen, die der in 3D Sprint
-eingebaute Verify akzeptiert und die der Drucker druckt. **Status: gelöst** —
-From-Scratch-Dateien gehen durch Verify und drucken.
+Goal (CTF): turn an arbitrary STL into a `.pxl` that 3D Sprint's built-in verify
+accepts and the printer prints. **Status: solved** — from-scratch files pass
+verify and print.
 
 ---
 
-## 1. Schnellüberblick
+## 1. Quick overview
 
-| Thema | Ergebnis |
+| Topic | Result |
 |---|---|
-| Container-Format | ZIP (Store/unkomprimiert), jede Entry ZipCrypto-verschlüsselt |
-| Verschlüsselung | ZipCrypto, **statische** interne Keys (s.u.) — ein Entry knacken = alle |
-| Layer-Bilder | PNG 1920×1080, 8-bit Palette (colortype 3), Filter None, **gAMA+sRGB** Pflicht |
-| Manifest | INI-Datei `*.inf`, 169 Zeilen, **CRLF (`\r\n`) Pflicht** |
-| Namen | 3 getrennte, deterministische Streams (Base / Part / Support) |
-| Aufbau | `B{nBase}` Basis-Supports, dann je Layer `G`(Teil) + optional `B`(Stütze) |
-| Hardware | Pixel 65 µm, Layer 50 µm, Bauraum 124.8×70.2 mm, Gerät `DeviceID=11006` |
+| Container format | ZIP (Store/uncompressed), every entry ZipCrypto-encrypted |
+| Encryption | ZipCrypto, **static** internal keys (below) — crack one entry = all |
+| Layer images | PNG 1920×1080, 8-bit palette (colortype 3), filter None, **gAMA+sRGB** required |
+| Manifest | INI file `*.inf`, 169 lines, **CRLF (`\r\n`) required** |
+| Names | 3 separate, deterministic streams (Base / Part / Support) |
+| Build structure | `B{nBase}` base supports, then per layer `G`(part) + optional `B`(support) |
+| Hardware | pixel 65 µm, layer 50 µm, build area 124.8×70.2 mm, `DeviceID=11006` |
 
-**Die Blocker-Kette (in Reihenfolge der Entdeckung):**
-ZipCrypto-Keys → PNG-Chunks (gAMA/sRGB) → Namens-Streams → Support-Struktur →
-**Zeilenenden (`\r\n`)**. Der letzte war der unscheinbarste und hat am längsten
-gekostet.
+**The blocker chain (in order of discovery):**
+ZipCrypto keys → PNG chunks (gAMA/sRGB) → name streams → support structure →
+**line endings (`\r\n`)**. The last one was the least obvious and took the longest.
 
 ---
 
-## 2. Dateiformat `.pxl` im Detail
+## 2. The `.pxl` file format in detail
 
 ### 2.1 Container
-- Standard-ZIP, alle Einträge **Store** (keine Deflate-Kompression).
-- Jeder Eintrag ist **ZipCrypto**-verschlüsselt (klassisches PKWARE),
-  d.h. 12 Byte Verschlüsselungs-Header vor den Nutzdaten.
-- Einträge: viele PNG-Bilder mit obfuskierten 25-Zeichen-Namen + **eine** `.inf`.
+- Standard ZIP, all entries **Store** (no deflate compression).
+- Every entry is **ZipCrypto**-encrypted (classic PKWARE), i.e. a 12-byte
+  encryption header precedes the payload.
+- Entries: many PNG images with obfuscated 25-char names + **one** `.inf`.
 
-### 2.2 ZipCrypto-Keys
-- Die drei internen 32-bit-Keys sind über alle Dateien **statisch** (passwort-abgeleitet, überall gleich):
+### 2.2 ZipCrypto keys
+- The three internal 32-bit keys are **static** across all files (password-derived, identical everywhere):
   ```
   key0 = 0xfcc3aa1e
   key1 = 0x19a04064
   key2 = 0x7bdd612e
   ```
-- Gefunden per **Known-Plaintext-Angriff** (bkcrack) über die bekannte 8-Byte-PNG-Signatur `89 50 4E 47 0D 0A 1A 0A`.
-- Ein Eintrag entschlüsseln liefert die Keys → damit alle Einträge jeder `.pxl`.
-- ZipCrypto-Prüfbyte beim Schreiben = `CRC >> 24`.
+- Recovered via a **known-plaintext attack** (bkcrack) using the known 8-byte PNG signature `89 50 4E 47 0D 0A 1A 0A`.
+- Decrypting one entry yields the keys → decrypts every entry of any `.pxl`.
+- ZipCrypto check byte on write = `CRC >> 24`.
 
-### 2.3 Layer-PNG
-- Auflösung **1920×1080**, Bittiefe 8, **Colortype 3** (Palette), Identity-Graustufen-Palette.
-- Scanline-Filter durchgehend **0 (None)**.
-- Chunk-Reihenfolge: `IHDR, gAMA, sRGB, PLTE, IDAT, IEND`.
-  - `gAMA = 45455` (0x0000B18F), `sRGB`-Intent = `1`.
-- Kompressionsgrad / IDAT-Blockgröße ist **egal** (echte Dateien splitten IDAT
-  in 8192-Byte-Blöcke; ein einzelnes IDAT wird genauso akzeptiert — verifiziert).
-- Zwei Bildtypen:
-  - **Teil (G)**: Graustufen, antialiased Kanten (Werte 1…254 am Rand).
-  - **Stütze/Basis (B)**: rein binär ({0,255}).
+### 2.3 Layer PNG
+- Resolution **1920×1080**, bit depth 8, **colortype 3** (palette), identity grayscale palette.
+- Scanline filter is **0 (None)** throughout.
+- Chunk order: `IHDR, gAMA, sRGB, PLTE, IDAT, IEND`.
+  - `gAMA = 45455` (0x0000B18F), `sRGB` intent = `1`.
+- Compression level / IDAT block size is **irrelevant** (real files split IDAT into
+  8192-byte blocks; a single IDAT is accepted just the same — verified).
+- Two image types:
+  - **Part (G)**: grayscale, anti-aliased edges (values 1…254 at the border).
+  - **Support/Base (B)**: pure binary ({0,255}).
 
 ### 2.4 Manifest `*.inf`
-- INI-Format, **169 Zeilen**, Sektionen in dieser Reihenfolge:
+- INI format, **169 lines**, sections in this order:
   `[Style Header] [Build Info] [BUILDINFO] [MATERIALPARAMETERS] [PROJECTOR] [PRINT] [BASELAYER] [LAYER] [REGION] [HOMING MOTOR]`.
-- **Zeilenenden MÜSSEN `\r\n` (CRLF) sein.** Unix-`\n` → der Reader bricht mit
-  **„build file error, aborting"** ab. (Das war der letzte und entscheidende Fund.)
-- Dateiname = Job-Name (kein Content-Hash), z.B. `tinystark.inf`.
-- Wichtige Felder (für den Drucker des Nutzers):
+- **Line endings MUST be `\r\n` (CRLF).** Unix `\n` → the reader aborts with
+  **"build file error, aborting"**. (This was the final, decisive finding.)
+- Filename = job name (not a content hash), e.g. `tinystark.inf`.
+- Key fields (for this user's printer):
   ```
   DeviceID=11006
   MachineSender=JLJ-RM106-48320
@@ -74,156 +73,156 @@ gekostet.
   ScaleFactorX=1.0112  ScaleFactorY=1.0062
   OffsetX=-0.0227  OffsetY=0.0253
   LayerThickness=50 (µm)
-  nTotalLayers = nSupportLayers(Basis) + nPartLayers
+  nTotalLayers = nSupportLayers(base) + nPartLayers
   ```
-- Konvention echter Dateien: `JobName=` (leer), `VBFName=D:\<name>.pxl` (gesetzt).
-  Feldwerte wie `MaterialVolume` werden **nicht** streng geprüft (nur das Format/CRLF zählt).
+- Convention of real files: `JobName=` (empty), `VBFName=D:\<name>.pxl` (set).
+  Field values such as `MaterialVolume` are **not** strictly validated (only format/CRLF matter).
 
-### 2.5 Bauaufbau (Reihenfolge der Bilder in der ZIP)
+### 2.5 Build structure (image order in the ZIP)
 ```
-[ nBase × Basis-Support (B) ]  dann je Part-Layer k:  [ Teil G ]  [ Stütze B  (optional) ]
+[ nBase × base support (B) ]  then per part layer k:  [ part G ]  [ support B  (optional) ]
 ```
-- `nBase` = Basis-Support-Schichten (typisch 70; Raft/Lift unter dem Teil).
-- Supports stehen **nach** ihrem Teil-Layer; fehlt die Stütze, folgt direkt der nächste Teil-Layer.
-- `nSupportLayers` im Manifest zählt nur die **Basis**-Schichten, nicht die Teil-Stützen.
+- `nBase` = base support layers (typically 70; raft/lift under the part).
+- Supports sit **after** their part layer; if absent, the next part layer follows directly.
+- `nSupportLayers` in the manifest counts only the **base** layers, not part-region supports.
 
-### 2.6 Namensgebung (obfuskierte 25-Zeichen-Namen)
-- Alphabet = 86 Zeichen = druckbares ASCII (0x20–0x7E) **minus** `" * / : < > ? \ |`
-  (= genau die unter Windows dateinamen-erlaubten Zeichen).
-- **Drei getrennte, deterministische Streams**, jeweils nach dem Index ihres Bildtyps:
-  - `BASE[j]`   → j-tes Basis-Support-Bild
-  - `PART[k]`   → k-ter Teil-Layer
-  - `SUP[k]`    → Stütze zu Teil-Layer k
-- Die Streams sind **global fix** (über alle echten Dateien identisch) und
-  **disjunkt** (ein Name taucht nie in zwei Streams auf).
-- Falsche Namen → der Reader erkennt die Bilder nicht → ungültige Datei.
-- Mathematische Natur: **gescrambelter Mixed-Radix-Zähler** (kein Hash, kein
-  klassisches PRNG, kein LCG; dominante Periode 180, Nebenperiode 18/198).
-  Nicht vollständig invertiert — stattdessen aus echten Slices „geerntet" (s. §5).
+### 2.6 Naming (obfuscated 25-char names)
+- Alphabet = 86 chars = printable ASCII (0x20–0x7E) **minus** `" * / : < > ? \ |`
+  (= exactly the characters legal in Windows filenames).
+- **Three separate, deterministic streams**, each indexed by its image type's layer index:
+  - `BASE[j]`   → j-th base support image
+  - `PART[k]`   → k-th part layer
+  - `SUP[k]`    → support for part layer k
+- The streams are **globally fixed** (identical across all real files) and
+  **disjoint** (a name never appears in two streams).
+- Wrong names → the reader cannot find the images → invalid file.
+- Mathematical nature: **scrambled mixed-radix counter** (not a hash, not a classic
+  PRNG, not an LCG; dominant period 180, sub-period 18/198). Not fully inverted —
+  instead "harvested" from real slices (see §5).
 
 ---
 
-## 3. Der Slicer (`fabpro_slicer.py`)
+## 3. The slicer (`fabpro_slicer.py`)
 
-Eigenständiges Python-Skript mit eingebettetem Web-UI (lokaler HTTP-Server +
-Three.js-Viewer, alles im Skript eingebettet, keine Internetverbindung nötig).
+Standalone Python script with an embedded web UI (local HTTP server + Three.js
+viewer, everything embedded in the script, no internet required).
 
-**Pipeline:** STL → Z-Schnitte @50 µm → antialiased 1920×1080-PNG → Support-Baum
-(Raft + Säulen) → 3 Namens-Streams → CRLF-Manifest → ZipCrypto → `.pxl`.
+**Pipeline:** STL → Z cross-sections @50 µm → anti-aliased 1920×1080 PNG → support
+tree (raft + pillars) → 3 name streams → CRLF manifest → ZipCrypto → `.pxl`.
 
-**Features:** mehrere STLs, Honeycomb-Infill (Zellgröße/Wandstärke), Overhang-
-Supports, `.pxl`-Viewer, `.pxl`→STL-Rekonstruktion (Marching Cubes).
+**Features:** multiple STLs, honeycomb infill (cell size / wall thickness), overhang
+supports, `.pxl` viewer, `.pxl`→STL reconstruction (marching cubes).
 
-**Abhängigkeiten:** Python 3 + `numpy` + `Pillow`; optional `scikit-image`
-(nur für `.pxl`→STL-Rekonstruktion). Start: `python3 fabpro_slicer.py` → Browser.
+**Dependencies:** Python 3 + `numpy` + `Pillow`; optional `scikit-image`
+(only for `.pxl`→STL reconstruction). Run: `python3 fabpro_slicer.py` → browser.
 
-### Support-Erzeugung (aktueller Stand)
-Nachgebaut aus der echten Struktur:
-- **Raft** (unterste ~14 Basis-Layer): benachbarte Säulen mit Linien verbunden →
-  wenige große Komponenten (wie echt), gute Bett-Haftung.
-- **Säulen**: ⌀≈0.7 mm, Raster ≈3 mm, über der Teil-Grundfläche.
-- **Säulen stoppen an der Teil-Unterseite** (erste belegte Schicht je Zelle) —
-  sie laufen **nicht** durch das Bauteil (verifiziert: 0 Überlappung).
+### Support generation (current state)
+Rebuilt from the real structure:
+- **Raft** (bottom ~14 base layers): adjacent pillars joined by lines → a few large
+  connected components (like real), good bed adhesion.
+- **Pillars**: ⌀≈0.7 mm, grid ≈3 mm, over the part footprint.
+- **Pillars stop at the part underside** (first occupied layer per cell) — they do
+  **not** run through the part (verified: 0 overlap).
 
-### Aktuelle Grenzen
-- Teile bis **~116 mm** Höhe (2320 Part-Namen im Stream).
-- Teil-Stützen (Überhänge) nur bis **~30 mm** Höhe (597 Support-Namen).
-- Basis-Stream bis 2360 vorhanden.
-- Bekannte Einschränkung: horizontale **Innenhöhlen** (Teil–Hohlraum–Teil) werden
-  oben nicht gestützt (Säule stoppt an der ersten Teilschicht). Für normale Teile korrekt.
+### Current limits
+- Parts up to **~116 mm** tall (2320 part names in the stream).
+- Part-region supports (overhangs) only up to **~30 mm** height (597 support names).
+- Base stream available up to 2360.
+- Known limitation: horizontal **internal cavities** (part–void–part) are not
+  supported at the top (the pillar stops at the first part layer). Correct for normal parts.
 
 ---
 
-## 4. Verifizierte Erkenntnisse (was getestet wurde und was es bewies)
+## 4. Verified findings (what was tested and what it proved)
 
-Methode durchgehend: **Isolationstests** — immer nur **eine** Variable gegen eine
-bekannt-gute Datei ändern, dann durch den 3D-Sprint-Verify / Druck prüfen.
+Method throughout: **isolation tests** — change only **one** variable against a
+known-good file, then check via 3D Sprint's verify / print.
 
-| Testdatei | Was geändert | Ergebnis | Beweis |
+| Test file | What changed | Result | Proof |
 |---|---|---|---|
-| frühe From-Scratch (Zufallsnamen) | alles selbst, Namen zufällig | abgelehnt | Namen müssen aus den Streams stammen |
-| `reskin_v1` | echtes Teil, Teil-Pixel getauscht | **druckt** | Reskin-Weg funktioniert grundsätzlich |
-| `reencoded_reskin` | echte Datei, **alle Bilder** mit meinem PNG-Encoder neu | **druckt** | **mein PNG-, ZIP-, Verschlüsselungs-Encoder ist korrekt** |
-| `reskin_mymanifest` | wie oben, **nur Manifest** durch meins (`\n`) | abgelehnt | **Ursache liegt im Manifest** |
-| Manifest-Vergleich echt↔meins | — | nur 3 Feld-Diffs sichtbar, aber `\n` vs `\r\n` | **CRLF ist die Ursache** |
-| `mount` (erste From-Scratch) | Teil + meine Dot-Supports + `\n`-Manifest | „build file error" | — |
-| `mount_v2` | + Raft-Supports, noch `\n`-Manifest | „build file error" | Supports waren nicht die Ursache |
-| `mount_v3` | **CRLF-Manifest** + Raft-Supports | **druckt** | **From-Scratch gelöst** |
-| `mount_v4` | Säulen stoppen an Unterseite | (zum Druck) | keine Säulen mehr durch das Teil |
+| early from-scratch (random names) | all self-made, names random | rejected | names must come from the streams |
+| `reskin_v1` | real file, part pixels swapped | **prints** | the reskin path works in principle |
+| `reencoded_reskin` | real file, **all images** re-encoded with my PNG encoder | **prints** | **my PNG, ZIP, encryption encoders are correct** |
+| `reskin_mymanifest` | as above, **only manifest** replaced with mine (`\n`) | rejected | **the cause is in the manifest** |
+| manifest compare real↔mine | — | only 3 field diffs visible, but `\n` vs `\r\n` | **CRLF is the cause** |
+| `mount` (first from-scratch) | part + my dot supports + `\n` manifest | "build file error" | — |
+| `mount_v2` | + raft supports, still `\n` manifest | "build file error" | supports were not the cause |
+| `mount_v3` | **CRLF manifest** + raft supports | **prints** | **from-scratch solved** |
+| `mount_v4` | pillars stop at underside | (to print) | no more pillars through the part |
 
-**Weitere verifizierte Fakten:**
-- PNG meines Encoders ist in allen geprüften Feldern byte-kompatibel (IHDR, PLTE,
-  gAMA, sRGB, Filterbytes, Pixel identisch).
-- Manifest meines `patch_manifest` ist mit CRLF-Fix **byte-identisch** zum echten.
-- Namens-Streams reproduzieren echte Dateien exakt: Part 600/600 (Test↔Nadel),
+**Further verified facts:**
+- My encoder's PNG is byte-compatible in every checked field (IHDR, PLTE, gAMA,
+  sRGB, filter bytes, pixels identical).
+- My `patch_manifest` is, with the CRLF fix, **byte-identical** to the real manifest.
+- The name streams reproduce real files exactly: Part 600/600 (Test↔needle),
   442/442 (V1), Support 415/442 (V1), Base 70/70.
-- `.inf`-Name = Job-Name, kein Hash.
-- Der `full`-Bauraum-Harvest zeigte: Basis-Supports (B) und Teil-Supports (S) sind
-  **verschiedene** Streams (nicht derselbe, nach absoluter Schicht indiziert).
+- `.inf` name = job name, not a hash.
+- The `full` build-plate harvest showed: base supports (B) and part supports (S) are
+  **different** streams (not the same, indexed by absolute layer).
 
 ---
 
-## 5. Vorgehen / Methodik
+## 5. Approach / methodology
 
-1. **ZipCrypto geknackt** per bkcrack (Known-Plaintext über PNG-Signatur) →
-   statische Keys → voller Zugriff auf alle Einträge.
-2. **Format kartiert**: PNG-Chunks, Manifest-Felder, Bauaufbau durch Vergleich
-   mehrerer echter Dateien (Test / V1tinystark / target).
-3. **Byte-identischer Round-Trip** des Encoders verifiziert (Schreiben = Original).
-4. **Namens-Streams** rekonstruiert durch Klassifikation (G/B) und Index-Zuordnung;
-   Konsistenz über mehrere echte Dateien geprüft; **per Harvest verlängert**
-   (hohe/support-dichte Modelle in 3D Sprint slicen → Namen auslesen).
-5. **Mixed-Radix-Analyse** der Namen (Perioden, Offsets, GF(2)-/LCG-Tests) — Natur
-   bestimmt (umkehrbarer Zähler), aber nicht vollständig invertiert.
-6. **Native-Analyse** von `gpmain.dll` (GPCore-Engine) mit radare2 (`pdc`); Reader
-   `getbuildfileinfo.cpp`, Fehlerstring „invalid build file", CRC-/Scrambler-Hinweise
-   lokalisiert (Code stark obfuskiert, kein sauberer Decompile).
-7. **Isolationstests** (s. §4): systematisch eine Variable ändern, durch den Verify
-   prüfen → schrittweise auf das Manifest, dann auf die Zeilenenden eingegrenzt.
-8. **Supports** aus der echten Struktur parametrisiert (Raft-Pads, Säulen ⌀0.66 mm,
-   Raster 2.4 mm, Spitzen an der Unterseite) und nachgebaut.
-
----
-
-## 6. Werkzeuge
-- **bkcrack 1.8.1** — ZipCrypto Known-Plaintext.
-- **radare2** (`pdc`) — native Analyse von `gpmain.dll` (44 MB GPCore-Engine).
-- **ilspycmd / de4dot** — .NET-Assemblies (SWIG-Wrapper `csharp.print.v3.dll`, Geomagic-DLLs).
-- **Python**: numpy, Pillow, scipy (Marching Cubes), reine Python-ZipCrypto.
-- **Playwright/Chromium** — Headless-Tests des Web-UI.
+1. **Cracked ZipCrypto** via bkcrack (known plaintext over the PNG signature) →
+   static keys → full access to all entries.
+2. **Mapped the format**: PNG chunks, manifest fields, build structure by comparing
+   several real files (Test / V1tinystark / target).
+3. **Byte-identical round-trip** of the encoder verified (write = original).
+4. **Name streams** reconstructed by classifying images (G/B) and index mapping;
+   consistency checked across multiple real files; **extended by harvesting**
+   (slice tall / support-dense models in 3D Sprint → read out the names).
+5. **Mixed-radix analysis** of the names (periods, offsets, GF(2)/LCG tests) —
+   nature determined (reversible counter), but not fully inverted.
+6. **Native analysis** of `gpmain.dll` (GPCore engine) with radare2 (`pdc`); located
+   the reader `getbuildfileinfo.cpp`, the error string "invalid build file",
+   CRC/scrambler hints (code heavily obfuscated, no clean decompile).
+7. **Isolation tests** (see §4): systematically change one variable, check via verify
+   → progressively narrowed to the manifest, then to the line endings.
+8. **Supports** parameterized from the real structure (raft pads, pillars ⌀0.66 mm,
+   grid 2.4 mm, tips at the underside) and rebuilt.
 
 ---
 
-## 7. Datei-Inventar (Toolchain)
-- `fabpro_slicer.py` — Hauptprogramm (Slicer + Web-UI, alles eingebettet). **Das ist das Tool.**
-- `pxl_decode.py` — ZipCrypto-Entschlüsselung (statische Keys), Entry-Zugriff.
-- `pxl_encode.py` — byte-identischer `.pxl`-Writer (ZipCrypto).
-- `pxl_slicer.py` — STL-Laden & Slicing-Kern (CLI).
-- `real_slicer.py` — früher CLI-Generator (nutzt teils Zufallsnamen; vom Haupt-Tool abgelöst).
-- `master_stream.txt` / `streams3.json` / `B.b64`,`P.b64`,`S.b64` — geerntete Namens-Streams.
+## 6. Tools
+- **bkcrack 1.8.1** — ZipCrypto known-plaintext.
+- **radare2** (`pdc`) — native analysis of `gpmain.dll` (44 MB GPCore engine).
+- **ilspycmd / de4dot** — .NET assemblies (SWIG wrapper `csharp.print.v3.dll`, Geomagic DLLs).
+- **Python**: numpy, Pillow, scipy (marching cubes), pure-Python ZipCrypto.
+- **Playwright/Chromium** — headless tests of the web UI.
 
 ---
 
-## 8. Offene / optionale Punkte
-1. **Säulendichte** an echt angleichen (~29 statt ~73) — rein kosmetisch.
-2. **Support-Stream bis volle Höhe** (aktuell 30 mm): weiterer Harvest mit einem
-   support-dichten hohen Modell **oder** Reverse via Ghidra.
-3. **Namens-Generator vollständig invertieren** (Mixed-Radix-Scramble) → unbegrenzte
-   Höhe ohne Harvests. Alternativ den exakten Algorithmus aus `gpmain.dll` (Ghidra) holen.
-4. **Innenhöhlen-Supports** (Überhang-Erkennung pro Höhenabschnitt statt global).
+## 7. File inventory (see STRUCTURE.md for the full tree)
+- `fabpro_slicer.py` — main program (slicer + web UI, everything embedded). **This is the tool.**
+- `pxl_decode.py` — ZipCrypto decryption (static keys), entry access.
+- `pxl_encode.py` — byte-identical `.pxl` writer (ZipCrypto).
+- `pxl_slicer.py` — STL loading & slicing core (CLI).
+- `real_slicer.py` — early CLI generator (partly uses random names; superseded by the main tool).
+- `master_stream.txt` / `streams3.json` / `B.b64`,`P.b64`,`S.b64` — harvested name streams.
 
 ---
 
-## 9. Benutzung
+## 8. Open / optional items
+1. **Pillar density** matched to real (~29 instead of ~73) — purely cosmetic.
+2. **Support stream to full height** (currently 30 mm): another harvest with a
+   support-dense tall model **or** reverse via Ghidra.
+3. **Fully invert the name generator** (mixed-radix scramble) → unlimited height
+   without harvests. Alternatively pull the exact algorithm from `gpmain.dll` (Ghidra).
+4. **Internal-cavity supports** (overhang detection per height segment instead of global).
+
+---
+
+## 9. Usage
 ```bash
-# Abhängigkeiten (Beispiel Debian/Ubuntu, venv empfohlen)
+# dependencies (example Debian/Ubuntu, venv recommended)
 python3 -m venv ~/fabpro-env && source ~/fabpro-env/bin/activate && pip install numpy pillow
-# optional für .pxl->STL:
+# optional for .pxl->STL:
 pip install scikit-image
 
-# starten
-python3 fabpro_slicer.py          # öffnet http://127.0.0.1:8000 im Browser
+# run
+python3 run.py          # opens the browser UI (URL shown in the terminal)
 ```
-STL(s) laden → Parameter wählen → slicen → `.pxl` herunterladen → in 3D Sprint
-verifizieren/drucken. Der eingebaute Viewer zeigt auch bestehende `.pxl` Schicht
-für Schicht und kann ein Modell aus den Schichten rekonstruieren.
+Load STL(s) → choose parameters → slice → download `.pxl` → verify/print in 3D Sprint.
+The built-in viewer also shows existing `.pxl` layer by layer and can reconstruct a
+model from the layers.

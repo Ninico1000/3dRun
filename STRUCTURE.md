@@ -1,33 +1,33 @@
-# Projektstruktur
+# Project structure
 
 ```
 fabpro_slicer/
-├── run.py                 # Web-App starten:  python3 run.py
-├── cli.py                 # Headless:  python3 cli.py model.stl out.pxl
+├── run.py                 # start the web app:  python3 run.py
+├── cli.py                 # headless:  python3 cli.py model.stl out.pxl
 ├── requirements.txt
-├── README.md / README.en.md
-├── data/                  # Daten (keine Base64-Blobs mehr)
-│   ├── inf_template.inf   # Manifest-Vorlage (CRLF!)
-│   ├── names_base.txt     # Namens-Stream: Basis-Supports
-│   ├── names_part.txt     # Namens-Stream: Teil-Layer
-│   └── names_support.txt  # Namens-Stream: Teil-Stützen
-├── web/                   # Browser-Oberfläche
+├── README.md / CHANGELOG.md / LICENSE / DISCLAIMER.md
+├── data/                  # data (no more base64 blobs)
+│   ├── inf_template.inf   # manifest template (CRLF!)
+│   ├── names_base.txt     # name stream: base supports
+│   ├── names_part.txt     # name stream: part layers
+│   └── names_support.txt  # name stream: part supports
+├── web/                   # browser UI
 │   ├── index.html
-│   └── lib/*.js           # three.js + Loader/Controls
-└── fabproslicer/          # Python-Paket (lesbarer Code)
-    ├── config.py          # Konstanten, Pfade, Keys, Alphabet
+│   └── lib/*.js           # three.js + loader/controls
+└── fabproslicer/          # Python package (readable code)
+    ├── config.py          # constants, paths, keys, alphabet
     ├── crypto.py          # ZipCrypto + CRC-32
-    ├── pxlfile.py         # .pxl lesen/schreiben (ZIP + Crypto)
-    ├── png8.py            # Palette-8-PNG (gAMA/sRGB)
-    ├── geometry.py        # STL laden, slicen, rastern
-    ├── supports.py        # Support-Baum (Raft + Säulen)
-    ├── infill.py          # Honeycomb-Infill
-    ├── names.py           # die 3 Namens-Streams laden
-    ├── manifest.py        # CRLF-Manifest bauen
-    ├── slicer.py          # Orchestrierung STL -> .pxl
-    ├── reconstruct.py     # .pxl -> STL (Marching Cubes)
-    └── server.py          # HTTP-Server + Endpoints
+    ├── pxlfile.py         # read/write .pxl (ZIP + crypto)
+    ├── png8.py            # palette-8 PNG (gAMA/sRGB)
+    ├── geometry.py        # STL load, slice, rasterize
+    ├── supports.py        # support tree (raft + pillars)
+    ├── infill.py          # honeycomb infill
+    ├── names.py           # load the 3 name streams
+    ├── manifest.py        # build the CRLF manifest
+    ├── slicer.py          # orchestration STL -> .pxl
+    ├── reconstruct.py     # .pxl -> STL (marching cubes)
+    └── server.py          # HTTP server + endpoints
 ```
 
-Jede Datei ist eigenständig lesbar; die großen Daten (Namen, Template, HTML, JS)
-liegen als normale Dateien unter `data/` und `web/` statt als Base64 im Code.
+Each file is readable on its own; the bulky data (names, template, HTML, JS)
+lives as plain files under `data/` and `web/` instead of base64 inside the code.

@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8">
+<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>FabPro PXL Slicer</title>
 <style>
@@ -51,46 +51,46 @@ border:1px solid var(--line);border-radius:999px;padding:7px 16px;font-size:11.5
 <div id="app">
  <div class="rail">
   <h1>FabPro PXL Slicer</h1>
-  <div class="sub">STL &rarr; verschlüsselte .pxl &middot; FabPro&nbsp;2000 &middot; 1920&times;1080 @ 65&micro;m, 50&micro;m Layer</div>
-  <div class="grp"><div class="lbl">Modell</div>
-   <button id="btnLoad">STL laden&hellip; (mehrere m&ouml;glich)</button><input id="file" type="file" accept=".stl" multiple hidden>
+  <div class="sub">STL &rarr; encrypted .pxl &middot; FabPro&nbsp;2000 &middot; 1920&times;1080 @ 65&micro;m, 50&micro;m layers</div>
+  <div class="grp"><div class="lbl">Model</div>
+   <button id="btnLoad">Load STL&hellip; (multiple OK)</button><input id="file" type="file" accept=".stl" multiple hidden>
    <div id="mlist" class="mlist"></div>
-   <div class="row"><button id="btnCenter">Zentrieren</button><button id="btnDrop">Auf Platte</button></div>
-   <button id="btnView">.pxl ansehen&hellip;</button><input id="pxlfile" type="file" accept=".pxl" hidden></div>
+   <div class="row"><button id="btnCenter">Center</button><button id="btnDrop">Drop to plate</button></div>
+   <button id="btnView">View .pxl&hellip;</button><input id="pxlfile" type="file" accept=".pxl" hidden></div>
   <div class="grp"><div class="lbl">Transform</div>
-   <div class="row"><button id="mMove" class="on">Verschieben</button><button id="mRot">Drehen</button><button id="mScl">Skalieren</button></div>
-   <div class="field"><span>Uniform-Skalierung</span><input id="uscale" type="number" step="0.05" value="1"></div>
-   <div class="row"><button id="applyScale">Skalierung anwenden</button></div></div>
-  <div class="grp"><div class="lbl">Stützen &amp; Struktur</div>
-   <div class="field"><span>Basis-Layer (Hebung)</span><input id="baseL" type="number" step="5" value="70"></div>
-   <div class="field"><span>Stütz-Raster (mm)</span><input id="supGrid" type="number" step="0.5" value="3"></div>
-   <div class="field"><span>Hohlkörper/Infill</span><input id="infill" type="checkbox"></div>
-   <div class="field"><span>Waben-Zelle (mm)</span><input id="cell" type="number" step="0.25" value="2.5"></div>
-   <div class="field"><span>Waben-Wand (mm)</span><input id="wall" type="number" step="0.1" value="0.6"></div>
-   <div class="field"><span>Vorschau-Überhang ab (mm)</span><input id="supGap" type="number" step="0.1" value="0.5"></div>
-   <div class="row"><button id="btnSup">Stützen-Vorschau</button><button id="btnSupClr">aus</button></div></div>
-  <div class="grp"><div class="lbl">Kalibrierung</div>
+   <div class="row"><button id="mMove" class="on">Move</button><button id="mRot">Rotate</button><button id="mScl">Scale</button></div>
+   <div class="field"><span>Uniform scale</span><input id="uscale" type="number" step="0.05" value="1"></div>
+   <div class="row"><button id="applyScale">Apply scale</button></div></div>
+  <div class="grp"><div class="lbl">Supports &amp; structure</div>
+   <div class="field"><span>Base layers (lift)</span><input id="baseL" type="number" step="5" value="70"></div>
+   <div class="field"><span>Support grid (mm)</span><input id="supGrid" type="number" step="0.5" value="3"></div>
+   <div class="field"><span>Hollow / infill</span><input id="infill" type="checkbox"></div>
+   <div class="field"><span>Honeycomb cell (mm)</span><input id="cell" type="number" step="0.25" value="2.5"></div>
+   <div class="field"><span>Honeycomb wall (mm)</span><input id="wall" type="number" step="0.1" value="0.6"></div>
+   <div class="field"><span>Preview overhang from (mm)</span><input id="supGap" type="number" step="0.1" value="0.5"></div>
+   <div class="row"><button id="btnSup">Support preview</button><button id="btnSupClr">off</button></div></div>
+  <div class="grp"><div class="lbl">Calibration</div>
    <div class="field"><span>ScaleFactor X</span><input id="sfx" type="number" step="0.0001" value="1.0112"></div>
    <div class="field"><span>ScaleFactor Y</span><input id="sfy" type="number" step="0.0001" value="1.0062"></div>
-   <div class="field"><span>AA (Supersampling)</span><input id="ss" type="number" step="1" value="2" min="1" max="4"></div></div>
-  <div class="grp"><button id="btnGen" class="primary" disabled>.pxl erzeugen &amp; speichern</button>
-   <div id="genNote" class="sub" style="padding:0">Erst ein STL laden.</div></div>
+   <div class="field"><span>AA (supersampling)</span><input id="ss" type="number" step="1" value="2" min="1" max="4"></div></div>
+  <div class="grp"><button id="btnGen" class="primary" disabled>Generate &amp; save .pxl</button>
+   <div id="genNote" class="sub" style="padding:0">Load an STL first.</div></div>
  </div>
  <div class="dock">
-  <div><span class="k">Größe X</span><span class="v" id="dX">–</span></div>
-  <div><span class="k">Größe Y</span><span class="v" id="dY">–</span></div>
-  <div><span class="k">Höhe Z</span><span class="v" id="dZ">–</span></div>
+  <div><span class="k">Size X</span><span class="v" id="dX">–</span></div>
+  <div><span class="k">Size Y</span><span class="v" id="dY">–</span></div>
+  <div><span class="k">Height Z</span><span class="v" id="dZ">–</span></div>
   <div><span class="k">Position</span><span class="v" id="dPos">–</span></div>
-  <div><span class="k">Layer</span><span class="v" id="dLay">–</span></div>
-  <div><span class="k">Stützen</span><span class="v" id="dSup">0</span></div>
-  <div><span class="k">Bauraum</span><span class="v" id="dFit">–</span></div>
-  <div><span class="k">Dreiecke</span><span class="v" id="dTri">–</span></div>
+  <div><span class="k">Layers</span><span class="v" id="dLay">–</span></div>
+  <div><span class="k">Supports</span><span class="v" id="dSup">0</span></div>
+  <div><span class="k">Build volume</span><span class="v" id="dFit">–</span></div>
+  <div><span class="k">Triangles</span><span class="v" id="dTri">–</span></div>
  </div>
- <div class="hint">STL laden oder hierher ziehen &middot; Maus: drehen, Rad: zoom &middot; T/R/S: Modus</div>
- <div id="drop">STL hier ablegen</div>
+ <div class="hint">Load an STL or drag it here &middot; mouse: rotate, wheel: zoom &middot; T/R/S: mode</div>
+ <div id="drop">Drop STL here</div>
  <div id="overlay"><div class="spin"></div><div class="msg" id="ovMsg">Slicing in Python&hellip;</div><div class="sub" id="ovSub"></div></div>
  <div id="viewer" hidden>
-   <div class="vhead"><span id="vinfo">&ndash;</span><span style="flex:1"></span><button id="vrecon">&rarr; STL rekonstruieren</button><button id="vclose">schlie&szlig;en</button></div>
+   <div class="vhead"><span id="vinfo">&ndash;</span><span style="flex:1"></span><button id="vrecon">&rarr; Reconstruct STL</button><button id="vclose">Close</button></div>
    <img id="vimg" alt="layer">
    <input id="vslider" type="range" min="0" max="0" value="0">
    <pre id="vman"></pre>
@@ -140,16 +140,16 @@ function dropAll(){for(const m of MODELS)dropOne(m);}
 function clampSel(){if(!SELECTED)return;const b=bb(SELECTED);if(b.min.z<baseH())SELECTED.position.z+=(baseH()-b.min.z);}
 function centerSel(){if(!SELECTED)return;const b=bb(SELECTED);SELECTED.position.x-=(b.min.x+b.max.x)/2;SELECTED.position.y-=(b.min.y+b.max.y)/2;}
 
-function readSTL(ab,name){try{addModel(new THREE.STLLoader().parse(ab),name);}catch(e){el('genNote').textContent="STL-Fehler: "+e.message;}}
+function readSTL(ab,name){try{addModel(new THREE.STLLoader().parse(ab),name);}catch(e){el('genNote').textContent="STL error: "+e.message;}}
 function addModel(geo,name){
  geo.computeVertexNormals();geo.computeBoundingBox();
  const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x4fd1c5,roughness:0.6}));
- m.userData.name=(name||('Modell'+(MODELS.length+1)));
+ m.userData.name=(name||('Model'+(MODELS.length+1)));
  scene.add(m);MODELS.push(m);
  const b=bb(m);m.position.x-=(b.min.x+b.max.x)/2;m.position.y-=(b.min.y+b.max.y)/2;
  m.position.x+=(MODELS.length-1)*12;                 // offset new ones so they don't stack
  dropOne(m);select(m);buildSupports();renderList();
- el('btnGen').disabled=false;el('genNote').textContent=MODELS.length+" Modell(e). Positionieren und erzeugen.";updateReadout();
+ el('btnGen').disabled=false;el('genNote').textContent=MODELS.length+" model(s). Position and generate.";updateReadout();
 }
 function select(m){SELECTED=m;if(m)tc.attach(m);else tc.detach();renderList();}
 function delModel(m){const i=MODELS.indexOf(m);if(i<0)return;if(SELECTED===m){tc.detach();SELECTED=null;}
@@ -195,11 +195,11 @@ function updateReadout(){
  let nt=0;for(const m of MODELS)nt+=(m.geometry.index?m.geometry.index.count:m.geometry.attributes.position.count)/3;
  el('dTri').textContent=Math.round(nt);
  const inside=b.min.x>=-PLATE_X/2-.01&&b.max.x<=PLATE_X/2+.01&&b.min.y>=-PLATE_Y/2-.01&&b.max.y<=PLATE_Y/2+.01&&b.max.z<=ZMAX;
- const f=el('dFit');f.textContent=inside?"✓ im Bauraum":"⚠ außerhalb";f.className="v "+(inside?"good":"warn");
+ const f=el('dFit');f.textContent=inside?"✓ in build volume":"⚠ outside";f.className="v "+(inside?"good":"warn");
 }
 function jobName(){return (MODELS[0]?MODELS[0].userData.name:'build');}
 async function generatePXL(){
- if(!MODELS.length)throw new Error("kein Modell");
+ if(!MODELS.length)throw new Error("no model");
  const tris=meshWorldTris(MODELS);   // ALL models merged; supports generated by the backend
  const q=new URLSearchParams({ss:el('ss').value||2,sfx:el('sfx').value||1,sfy:el('sfy').value||1,
    base:el('baseL').value||70,grid:el('supGrid').value||3,infill:el('infill').checked?1:0,
@@ -227,10 +227,10 @@ function wire(){
  el('pxlfile').onchange=e=>{const f=e.target.files[0];if(f)openPXL(f);};
  el('vslider').oninput=()=>showLayer(parseInt(el('vslider').value));
  el('vclose').onclick=()=>{el('viewer').hidden=true;};
- el('vrecon').onclick=async()=>{const bt=el('vrecon'),o=bt.textContent;bt.textContent='rekonstruiere…';bt.disabled=true;
+ el('vrecon').onclick=async()=>{const bt=el('vrecon'),o=bt.textContent;bt.textContent='reconstructing…';bt.disabled=true;
   try{const res=await fetch('/reconstruct');if(!res.ok)throw new Error(await res.text());const blob=await res.blob();
    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='reconstruction.stl';document.body.appendChild(a);a.click();
-   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);}catch(e){alert('Rekonstruktion fehlgeschlagen: '+e.message);}
+   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);}catch(e){alert('Reconstruction failed: '+e.message);}
   bt.textContent=o;bt.disabled=false;};
  document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
   if(e.key==='t')el('mMove').click();if(e.key==='r')el('mRot').click();if(e.key==='s')el('mScl').click();
@@ -240,18 +240,18 @@ function wire(){
  drop.addEventListener('dragleave',()=>drop.classList.remove('show'));
  window.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('show');if(e.dataTransfer.files.length)loadFiles(e.dataTransfer.files);});
  el('btnGen').onclick=async()=>{if(!MODELS.length)return;const ov=el('overlay');ov.classList.add('show');el('btnGen').disabled=true;el('ovMsg').textContent="Slicing in Python…";el('ovSub').textContent="";
-  try{const r=await generatePXL();el('ovMsg').textContent="Fertig: "+r.layers+" Layer";el('ovSub').textContent=(r.size/1e6).toFixed(1)+" MB heruntergeladen";setTimeout(()=>ov.classList.remove('show'),1500);}
-  catch(e){el('ovMsg').textContent="Fehler";el('ovSub').textContent=e.message;setTimeout(()=>ov.classList.remove('show'),3000);}
+  try{const r=await generatePXL();el('ovMsg').textContent="Done: "+r.layers+" layers";el('ovSub').textContent=(r.size/1e6).toFixed(1)+" MB downloaded";setTimeout(()=>ov.classList.remove('show'),1500);}
+  catch(e){el('ovMsg').textContent="Error";el('ovSub').textContent=e.message;setTimeout(()=>ov.classList.remove('show'),3000);}
   el('btnGen').disabled=false;};
 }
 let VCOUNT=0,VKINDS='';
 function showLayer(i){el('vimg').src='/layer?i='+i;const k=VKINDS[i];
- el('vinfo').textContent='Layer '+(i+1)+' / '+VCOUNT+(k?('  ·  '+(k==='G'?'Part (Graustufe)':'Stütze (binär)')):'');}
+ el('vinfo').textContent='Layer '+(i+1)+' / '+VCOUNT+(k?('  ·  '+(k==='G'?'Part (grayscale)':'Support (binary)')):'');}
 function openPXL(file){const r=new FileReader();r.onload=async()=>{try{
  const res=await fetch('/open',{method:'POST',body:r.result});if(!res.ok)throw new Error(await res.text());
  const j=await res.json();VCOUNT=j.count;VKINDS=j.kinds||'';
  el('vslider').max=Math.max(0,VCOUNT-1);el('vslider').value=0;el('vman').textContent=j.manifest||'';
- showLayer(0);el('viewer').hidden=false;}catch(e){alert('PXL-Fehler: '+e.message);}};r.readAsArrayBuffer(file);}
+ showLayer(0);el('viewer').hidden=false;}catch(e){alert('PXL error: '+e.message);}};r.readAsArrayBuffer(file);}
 window.PXL={readSTL,generatePXL,openPXL,showLayer,state:()=>({models:MODELS.length,sup:SUPPORTS?SUPPORTS.children.length:0})};
 initScene();wire();
 </script></body></html>

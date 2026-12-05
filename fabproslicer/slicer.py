@@ -22,7 +22,7 @@ def slice_triangles(tris, ss=2, sfx=1.0, sfy=1.0, job='custom',
     zmax = tris[:, :, 2].max()
     n_part = int(np.floor(zmax / LAYER_MM))
     if n_part < 1:
-        raise ValueError("Modell zu flach")
+        raise ValueError("Model too flat")
 
     # 1) slice every part layer
     part_gray, part_mask = [], []
@@ -39,10 +39,10 @@ def slice_triangles(tris, ss=2, sfx=1.0, sfy=1.0, job='custom',
 
     # 2) name-stream capacity check
     if base_layers > len(BASE_NAMES):
-        raise ValueError(f"base_layers {base_layers} > {len(BASE_NAMES)} verfuegbare Basis-Namen")
+        raise ValueError(f"base_layers {base_layers} > {len(BASE_NAMES)} available base names")
     if n_part > len(PART_NAMES):
-        raise ValueError(f"Modell zu hoch: {n_part} Part-Layer, aber Namens-Stream deckt nur "
-                         f"{len(PART_NAMES)} (~{len(PART_NAMES) * 0.05:.0f} mm) ab. Objekt kleiner skalieren.")
+        raise ValueError(f"Model too tall: {n_part} part layers, but the name stream only covers "
+                         f"{len(PART_NAMES)} (~{len(PART_NAMES) * 0.05:.0f} mm). Scale the object down.")
 
     # 3) assemble images + names in build order
     supports = SupportTree(part_mask, base_layers, grid_mm, pillar_mm)

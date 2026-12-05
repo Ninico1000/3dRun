@@ -129,11 +129,11 @@ def main(port=DEFAULT_PORT):
         except OSError:
             continue
     else:
-        sys.exit("Kein freier Port.")
+        sys.exit("No free port.")
     url = f"http://127.0.0.1:{port}"
-    print(f"FabPro PXL Slicer läuft:  {url}\n(Strg+C zum Beenden)")
+    print(f"FabPro PXL Slicer running:  {url}\n(Ctrl+C to quit)")
     threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        print("\nbeendet.")
+        print("\nstopped.")

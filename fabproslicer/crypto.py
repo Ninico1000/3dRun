@@ -1,9 +1,11 @@
 """ZipCrypto (classic PKWARE) stream cipher and CRC-32, as used inside .pxl files.
 
 One ZipCrypt instance encrypts/decrypts exactly one archive entry. The three
-32-bit keys are the same for every entry (see config.KEYS), so decrypting a
-single entry recovers the keys for the whole file.
+32-bit key registers are the same for every entry and are derived from the
+built-in password (config.PXL_PASSWORD) via keys_from_password().
 """
+
+from .config import PXL_PASSWORD
 
 # CRC-32 lookup table (IEEE polynomial)
 _CRC = [0] * 256
@@ -23,6 +25,21 @@ def crc32(buf):
 
 def _crc32_byte(crc, b):
     return (crc >> 8) ^ _CRC[(crc ^ b) & 0xff]
+
+
+def keys_from_password(password):
+    """Standard ZipCrypto key initialisation from an ASCII password."""
+    k0, k1, k2 = 0x12345678, 0x23456789, 0x34567890
+    for b in password.encode('latin1'):
+        k0 = _crc32_byte(k0, b)
+        k1 = (k1 + (k0 & 0xff)) & 0xffffffff
+        k1 = (k1 * 134775813 + 1) & 0xffffffff
+        k2 = _crc32_byte(k2, k1 >> 24)
+    return (k0, k1, k2)
+
+
+# The three key registers for every FabPro .pxl, derived from the built-in password.
+KEYS = keys_from_password(PXL_PASSWORD)
 
 
 class ZipCrypt:

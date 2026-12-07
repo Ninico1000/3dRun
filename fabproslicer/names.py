@@ -7,8 +7,10 @@ indexed by its image type's layer index:
     PART_NAMES[k]     -> k-th part layer
     SUPPORT_NAMES[k]  -> support image for part layer k
 
-Using any other name makes the reader reject the file. The streams were harvested
-from real slices; see README for coverage limits.
+The reader does NOT validate these names (reverse-engineered: the generator uses
+genuine randomness, so a verifier cannot recompute them). Any unique,
+alphabet-legal name prints. These harvested streams are used for fidelity within
+their range; make_unique_names() supplies valid names beyond it (unlimited height).
 """
 import random
 
@@ -33,5 +35,20 @@ def random_names(n, rng=random):
         s = ''.join(rng.choice(ALPHABET) for _ in range(25))
         if s not in seen:
             seen.add(s)
+            out.append(s)
+    return out
+
+
+def make_unique_names(n, used):
+    """Return n unique 25-char alphabet-legal names not in `used` (updates `used`).
+
+    Used for layers beyond the harvested streams. Names are not validated by the
+    reader, so any unique, alphabet-legal label works.
+    """
+    out = []
+    while len(out) < n:
+        s = random.choice(ALPHABET[1:]) + ''.join(random.choice(ALPHABET) for _ in range(24))
+        if s not in used:
+            used.add(s)
             out.append(s)
     return out

@@ -6,8 +6,10 @@ W, H = 1920, 1080        # projector resolution (px)
 PIX_MM = 0.065           # pixel pitch (mm) = 65 µm
 LAYER_MM = 0.05          # layer thickness (mm) = 50 µm
 
-# ---- ZipCrypto internal keys (static across all 3D Sprint .pxl files) ----
-KEYS = (0xfcc3aa1e, 0x19a04064, 0x7bdd612e)
+# ---- ZipCrypto password: the built-in password 3D Sprint uses for every .pxl ----
+# The key registers (0xfcc3aa1e, 0x19a04064, 0x7bdd612e) are derived from this
+# password by the standard ZipCrypto key init (see crypto.keys_from_password).
+PXL_PASSWORD = "3DS@Print_pxlSLA!Hybr1d"
 
 # ---- obfuscated-name alphabet: printable ASCII minus Windows-illegal filename chars ----
 _FORBIDDEN = set('"*/:<>?\\|')

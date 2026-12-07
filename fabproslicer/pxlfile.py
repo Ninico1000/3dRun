@@ -5,8 +5,7 @@ import random
 import time
 import zipfile
 
-from .config import KEYS
-from .crypto import ZipCrypt, crc32
+from .crypto import KEYS, ZipCrypt, crc32
 
 
 def _dos_datetime():

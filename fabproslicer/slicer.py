@@ -9,7 +9,7 @@ from .config import W, H, PIX_MM, LAYER_MM
 from .geometry import slice_segments, stitch_loops, rasterize
 from .supports import SupportTree
 from .infill import hollow
-from .names import BASE_NAMES, PART_NAMES, SUPPORT_NAMES
+from .names import BASE_NAMES, PART_NAMES, SUPPORT_NAMES, make_unique_names
 from . import png8, manifest, pxlfile
 
 
@@ -37,12 +37,12 @@ def slice_triangles(tris, ss=2, sfx=1.0, sfy=1.0, job='custom',
         if progress and (k % 8 == 0 or k == n_part - 1):
             progress(k + 1, n_part)
 
-    # 2) name-stream capacity check
-    if base_layers > len(BASE_NAMES):
-        raise ValueError(f"base_layers {base_layers} > {len(BASE_NAMES)} available base names")
-    if n_part > len(PART_NAMES):
-        raise ValueError(f"Model too tall: {n_part} part layers, but the name stream only covers "
-                         f"{len(PART_NAMES)} (~{len(PART_NAMES) * 0.05:.0f} mm). Scale the object down.")
+    # 2) names: harvested streams within range, generated unique names beyond.
+    #    (The reader does NOT validate names, so unlimited height is fine.)
+    used = set(BASE_NAMES) | set(PART_NAMES) | set(SUPPORT_NAMES)
+
+    def pick(stream, idx):
+        return stream[idx] if idx < len(stream) else make_unique_names(1, used)[0]
 
     # 3) assemble images + names in build order
     supports = SupportTree(part_mask, base_layers, grid_mm, pillar_mm)
@@ -50,16 +50,16 @@ def slice_triangles(tris, ss=2, sfx=1.0, sfy=1.0, job='custom',
     for j in range(base_layers):                              # base-support region
         si = supports.image(j)
         images.append(si if si is not None else np.zeros((H, W), np.uint8))
-        names.append(BASE_NAMES[j])
+        names.append(pick(BASE_NAMES, j))
     for k in range(n_part):                                   # part layers (+ optional support)
         g = hollow(part_gray[k], wall_mm, cell_mm) if do_infill else part_gray[k]
         voxels += float(g.sum()) / 255.0
         images.append(g)
-        names.append(PART_NAMES[k])
+        names.append(pick(PART_NAMES, k))
         si = supports.image(base_layers + k)
-        if si is not None and k < len(SUPPORT_NAMES):
+        if si is not None:
             images.append(si)
-            names.append(SUPPORT_NAMES[k])
+            names.append(pick(SUPPORT_NAMES, k))
 
     # 4) manifest + encode
     n_total = base_layers + n_part

@@ -167,16 +167,18 @@ function onPick(e){if(tc.dragging)return;const r=renderer.domElement.getBounding
  raycaster.setFromCamera(mo,camera);const hit=raycaster.intersectObjects(MODELS,false);
  if(hit.length)select(hit[0].object);}
 
-function buildSupports(){   // preview only: grid pillars from platform up to the underside of any model
+function buildSupports(force){   // preview: grid pillars from platform up to each model's underside
  clearSupports();SUPOFF=false;if(!MODELS.length)return;
  if(el('supOn')&&!el('supOn').checked){updateReadout();return;}
  const b=bbAll();if(!b)return;
  let ntri=0;for(const m of MODELS)ntri+=(m.geometry.index?m.geometry.index.count:m.geometry.attributes.position.count)/3;
  const sx=b.max.x-b.min.x,sy=b.max.y-b.min.y;
  let grid=Math.max(1,parseFloat(el('supGrid').value)||3);
- const MAXPTS=2500; let pts=Math.ceil(sx/grid)*Math.ceil(sy/grid);
- if(pts>MAXPTS){grid=Math.sqrt(sx*sy/MAXPTS);pts=Math.ceil(sx/grid)*Math.ceil(sy/grid);}  // coarsen, never freeze
- if(ntri>150000||ntri*pts>3e8){SUPOFF=true;updateReadout();return;}  // skip raycast preview on heavy meshes (real supports are made at slice time)
+ const MAXPTS=force?250:2500; let pts=Math.ceil(sx/grid)*Math.ceil(sy/grid);
+ if(pts>MAXPTS){grid=Math.sqrt(sx*sy/MAXPTS);pts=Math.ceil(sx/grid)*Math.ceil(sy/grid);}  // coarsen
+ // auto updates skip the heavy raycast on big meshes (real supports are made at slice time);
+ // the "Support preview" button passes force=true to show a coarse preview anyway.
+ if(!force&&(ntri>150000||ntri*pts>3e8)){SUPOFF=true;updateReadout();return;}
  const mat=new THREE.MeshStandardMaterial({color:0xf6ad55,roughness:0.7});
  for(let x=b.min.x+grid/2;x<b.max.x;x+=grid)for(let y=b.min.y+grid/2;y<b.max.y;y+=grid){
   raycaster.set(new THREE.Vector3(x,y,-1),new THREE.Vector3(0,0,1));
@@ -230,7 +232,7 @@ function wire(){
  const modes={mMove:'translate',mRot:'rotate',mScl:'scale'};
  for(const id in modes)el(id).onclick=()=>{tc.setMode(modes[id]);for(const k in modes)el(k).classList.toggle('on',k===id);};
  el('applyScale').onclick=()=>{if(!SELECTED)return;SELECTED.scale.multiplyScalar(parseFloat(el('uscale').value)||1);el('uscale').value=1;dropOne(SELECTED);buildSupports();updateReadout();};
- el('btnSup').onclick=buildSupports;el('btnSupClr').onclick=clearSupports;
+ el('btnSup').onclick=()=>{el('dSup').textContent='building…';setTimeout(()=>buildSupports(true),30);};el('btnSupClr').onclick=clearSupports;
  el('supOn').onchange=()=>{if(MODELS.length)buildSupports();};
  el('btnView').onclick=()=>el('pxlfile').click();
  el('pxlfile').onchange=e=>{const f=e.target.files[0];if(f)openPXL(f);};

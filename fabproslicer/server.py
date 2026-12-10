@@ -103,6 +103,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             base = max(0, int(q.get('base', ['70'])[0]))
             grid = float(q.get('grid', ['3'])[0])
             infill = q.get('infill', ['0'])[0] == '1'
+            do_supports = q.get('sup', ['1'])[0] == '1'
             cell = float(q.get('cell', ['2.5'])[0])
             wall = float(q.get('wall', ['0.6'])[0])
             job = re.sub(r'[^A-Za-z0-9_-]', '_', q.get('job', ['custom'])[0]) or 'custom'
@@ -111,7 +112,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             print(f"  slicing {len(tris)} triangles (ss={ss} base={base} grid={grid} infill={infill}) ...",
                   flush=True)
             data, n = slice_triangles(tris, ss, sfx, sfy, job, base_layers=base, grid_mm=grid,
-                                      do_infill=infill, cell_mm=cell, wall_mm=wall,
+                                      do_infill=infill, cell_mm=cell, wall_mm=wall, do_supports=do_supports,
                                       progress=lambda i, t: print(f"\r  part layer {i}/{t}", end='', flush=True))
             print(f"\r  done: {n} layers, {len(data) / 1e6:.1f} MB        ", flush=True)
             self._send(data, 'application/octet-stream',

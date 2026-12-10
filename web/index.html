@@ -105,7 +105,7 @@ border:1px solid var(--line);border-radius:999px;padding:7px 16px;font-size:11.5
 const W=1920,H=1080,PIX_MM=0.065,LAYER_MM=0.05,PLATE_X=W*PIX_MM,PLATE_Y=H*PIX_MM,ZMAX=160;
 const el=id=>document.getElementById(id);
 let scene,camera,renderer,orbit,tc,SUPPORTS,raycaster;
-let MODELS=[],SELECTED=null;
+let MODELS=[],SELECTED=null,SUPOFF=false;
 
 function initScene(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0x0e1116);
@@ -166,9 +166,15 @@ function onPick(e){if(tc.dragging)return;const r=renderer.domElement.getBounding
  raycaster.setFromCamera(mo,camera);const hit=raycaster.intersectObjects(MODELS,false);
  if(hit.length)select(hit[0].object);}
 
-function buildSupports(){   // preview: grid pillars from platform up to the underside of any model (lifted)
- clearSupports();if(!MODELS.length)return;
- const grid=Math.max(1,parseFloat(el('supGrid').value)||3);const b=bbAll();if(!b)return;
+function buildSupports(){   // preview only: grid pillars from platform up to the underside of any model
+ clearSupports();SUPOFF=false;if(!MODELS.length)return;
+ const b=bbAll();if(!b)return;
+ let ntri=0;for(const m of MODELS)ntri+=(m.geometry.index?m.geometry.index.count:m.geometry.attributes.position.count)/3;
+ const sx=b.max.x-b.min.x,sy=b.max.y-b.min.y;
+ let grid=Math.max(1,parseFloat(el('supGrid').value)||3);
+ const MAXPTS=2500; let pts=Math.ceil(sx/grid)*Math.ceil(sy/grid);
+ if(pts>MAXPTS){grid=Math.sqrt(sx*sy/MAXPTS);pts=Math.ceil(sx/grid)*Math.ceil(sy/grid);}  // coarsen, never freeze
+ if(ntri>150000||ntri*pts>3e8){SUPOFF=true;updateReadout();return;}  // skip raycast preview on heavy meshes (real supports are made at slice time)
  const mat=new THREE.MeshStandardMaterial({color:0xf6ad55,roughness:0.7});
  for(let x=b.min.x+grid/2;x<b.max.x;x+=grid)for(let y=b.min.y+grid/2;y<b.max.y;y+=grid){
   raycaster.set(new THREE.Vector3(x,y,-1),new THREE.Vector3(0,0,1));
@@ -187,11 +193,11 @@ function meshWorldTris(objs){
  return new Float32Array(arr);
 }
 function updateReadout(){
- const b=bbAll();if(!b){['dX','dY','dZ','dPos','dLay','dTri'].forEach(k=>el(k).textContent='–');el('dSup').textContent=SUPPORTS?SUPPORTS.children.length:0;return;}
+ const b=bbAll();if(!b){['dX','dY','dZ','dPos','dLay','dTri'].forEach(k=>el(k).textContent='–');el('dSup').textContent=SUPOFF?'off (large mesh)':(SUPPORTS?SUPPORTS.children.length:0);return;}
  const sx=b.max.x-b.min.x,sy=b.max.y-b.min.y,sz=b.max.z-b.min.z;
  el('dX').textContent=sx.toFixed(2)+" mm";el('dY').textContent=sy.toFixed(2)+" mm";el('dZ').textContent=sz.toFixed(2)+" mm";
  el('dPos').textContent=SELECTED?(SELECTED.position.x.toFixed(1)+", "+SELECTED.position.y.toFixed(1)):'–';
- el('dLay').textContent=Math.floor((sz-baseH())/LAYER_MM)+" @ 50µm";el('dSup').textContent=SUPPORTS.children.length;
+ el('dLay').textContent=Math.floor((sz-baseH())/LAYER_MM)+" @ 50µm";el('dSup').textContent=SUPOFF?'off (large mesh)':SUPPORTS.children.length;
  let nt=0;for(const m of MODELS)nt+=(m.geometry.index?m.geometry.index.count:m.geometry.attributes.position.count)/3;
  el('dTri').textContent=Math.round(nt);
  const inside=b.min.x>=-PLATE_X/2-.01&&b.max.x<=PLATE_X/2+.01&&b.min.y>=-PLATE_Y/2-.01&&b.max.y<=PLATE_Y/2+.01&&b.max.z<=ZMAX;

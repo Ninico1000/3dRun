@@ -2,6 +2,10 @@
 
 Build structure (image order):  base supports, then per part layer a grayscale
 part image + an optional binary support image, interleaved like 3D Sprint.
+
+Memory-lean: each layer is PNG-encoded as soon as it is produced, and support
+placement uses a small coarse occupancy grid, so even tall / high-triangle models
+do not accumulate thousands of full-resolution arrays in RAM.
 """
 import numpy as np
 
@@ -24,16 +28,26 @@ def slice_triangles(tris, ss=2, sfx=1.0, sfy=1.0, job='custom',
     if n_part < 1:
         raise ValueError("Model too flat")
 
-    # 1) slice every part layer
-    part_gray, part_mask = [], []
+    grid_px = max(2, int(grid_mm / PIX_MM))
+    Gh, Gw = H // grid_px, W // grid_px
+
+    # 1) slice each part layer, encode its PNG immediately, and accumulate a coarse
+    #    occupancy grid for support placement (never hold full-res masks for all layers)
+    part_png = []
+    occ = np.zeros((n_part, Gh, Gw), bool)
+    voxels = 0.0
+    zc = tris[:, :, 2]
     for k in range(n_part):
         z = (k + 0.5) * LAYER_MM
-        zc = tris[:, :, 2]
         m = (zc.min(1) < z) & (zc.max(1) > z)
         segs = slice_segments(tris[m], z) if m.any() else []
         g = rasterize(stitch_loops(segs), ss, sfx, sfy) if segs else np.zeros((H, W), np.uint8)
-        part_gray.append(g)
-        part_mask.append(g > 32)
+        mask = g > 32                                # solid footprint (before infill) for supports
+        occ[k] = mask[:Gh * grid_px, :Gw * grid_px].reshape(Gh, grid_px, Gw, grid_px).any(axis=(1, 3))
+        if do_infill:
+            g = hollow(g, wall_mm, cell_mm)
+        voxels += float(g.sum()) / 255.0
+        part_png.append(png8.encode(g))
         if progress and (k % 8 == 0 or k == n_part - 1):
             progress(k + 1, n_part)
 
@@ -44,26 +58,20 @@ def slice_triangles(tris, ss=2, sfx=1.0, sfy=1.0, job='custom',
     def pick(stream, idx):
         return stream[idx] if idx < len(stream) else make_unique_names(1, used)[0]
 
-    # 3) assemble images + names in build order
-    supports = SupportTree(part_mask, base_layers, grid_mm, pillar_mm)
-    images, names, voxels = [], [], 0.0
+    # 3) supports + assemble entries, encoding each support image on the fly
+    supports = SupportTree(occ, Gh, Gw, base_layers, grid_px, pillar_mm)
+    blank = np.zeros((H, W), np.uint8)
+    entries = []
     for j in range(base_layers):                              # base-support region
         si = supports.image(j)
-        images.append(si if si is not None else np.zeros((H, W), np.uint8))
-        names.append(pick(BASE_NAMES, j))
+        entries.append((pick(BASE_NAMES, j), png8.encode(si if si is not None else blank), 0))
     for k in range(n_part):                                   # part layers (+ optional support)
-        g = hollow(part_gray[k], wall_mm, cell_mm) if do_infill else part_gray[k]
-        voxels += float(g.sum()) / 255.0
-        images.append(g)
-        names.append(pick(PART_NAMES, k))
+        entries.append((pick(PART_NAMES, k), part_png[k], 0))
         si = supports.image(base_layers + k)
         if si is not None:
-            images.append(si)
-            names.append(pick(SUPPORT_NAMES, k))
+            entries.append((pick(SUPPORT_NAMES, k), png8.encode(si), 0))
 
-    # 4) manifest + encode
     n_total = base_layers + n_part
     volume = round(voxels * (PIX_MM ** 2) * LAYER_MM / 16387.064, 7)
-    entries = [(names[i], png8.encode(images[i]), 0) for i in range(len(images))]
     entries.append((job + ".inf", manifest.build(n_part, base_layers, n_total, job, volume), 1))
     return pxlfile.write(entries), n_total
